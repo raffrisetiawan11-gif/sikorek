@@ -16,7 +16,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 export async function prepareImageForUpload(sourceDataUrl: string): Promise<PreparedImage> {
   const img = await loadImageElement(sourceDataUrl);
 
-  const maxUploadDim = 1600;
+  const maxUploadDim = 1280;
   let width = img.naturalWidth || img.width;
   let height = img.naturalHeight || img.height;
 
@@ -34,7 +34,7 @@ export async function prepareImageForUpload(sourceDataUrl: string): Promise<Prep
     throw new Error('Browser tidak mendukung pemrosesan gambar.');
   }
   ctx.drawImage(img, 0, 0, width, height);
-  const uploadDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+  const uploadDataUrl = canvas.toDataURL('image/jpeg', 0.80);
 
   // Thumbnail ringan untuk disimpan di riwayat localStorage
   const maxThumbDim = 540;

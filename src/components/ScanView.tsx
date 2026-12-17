@@ -186,9 +186,25 @@ export const ScanView: React.FC<ScanViewProps> = ({
         }),
       });
 
-      const payload = await response.json();
+      const rawBody = await response.text();
+      let payload: Partial<ApiGradeResponse> & { error?: string } = {};
+      try {
+        payload = rawBody ? JSON.parse(rawBody) : {};
+      } catch {
+        payload = {};
+      }
+
       if (!response.ok) {
-        throw new Error(payload?.error || 'Gagal menilai lembar jawaban.');
+        if (response.status === 413) {
+          throw new Error('Ukuran foto terlalu besar untuk server. Coba ambil ulang dengan jarak sedikit lebih jauh.');
+        }
+        if (response.status === 504) {
+          throw new Error('Waktu pemrosesan server habis. Silakan coba pindai ulang.');
+        }
+        if (response.status === 404) {
+          throw new Error('Endpoint /api/grade tidak ditemukan di server.');
+        }
+        throw new Error(payload?.error || `Gagal menilai lembar jawaban (HTTP ${response.status}).`);
       }
 
       const aiData = payload as ApiGradeResponse;

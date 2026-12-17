@@ -210,7 +210,7 @@ Silakan baca lembar jawaban siswa pada foto terlampir, cocokkan tiap nomor denga
               },
             ],
             generation_config: {
-              thinking_level: 'medium',
+              thinking_level: 'low',
             },
             response_format: {
               type: 'text',
