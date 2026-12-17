@@ -5,7 +5,6 @@ import {
   XCircle,
   AlertTriangle,
   Pencil,
-  Check,
   X,
   ScanLine,
   Download,
@@ -38,7 +37,6 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
 }) => {
   const [filter, setFilter] = useState<AnswerFilter>('all');
   const [editingRowNumber, setEditingRowNumber] = useState<number | null>(null);
-  const [editingAnswerText, setEditingAnswerText] = useState<string>('');
   const [editingIdentity, setEditingIdentity] = useState(false);
   const [studentNameDraft, setStudentNameDraft] = useState(result.studentName);
   const [studentIdDraft, setStudentIdDraft] = useState(result.studentId);
@@ -74,22 +72,19 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
 
   const startEditingAnswer = (ans: GradedAnswerItem) => {
     setEditingRowNumber(ans.questionNumber);
-    setEditingAnswerText(ans.studentAnswer === '-' ? '' : ans.studentAnswer);
   };
 
-  const saveEditedAnswer = (ans: GradedAnswerItem) => {
-    const cleanText = editingAnswerText.trim() || '-';
-    const autoCorrect = checkAnswerLocally(cleanText, ans.correctAnswer, ans.type);
+  const selectEditedPgAnswer = (ans: GradedAnswerItem, choice: string) => {
+    const cleanChoice = choice.trim().toUpperCase() || '-';
+    const autoCorrect = checkAnswerLocally(cleanChoice, ans.correctAnswer, ans.type);
     const nextAnswers = result.answers.map((item) =>
       item.questionNumber === ans.questionNumber
         ? {
             ...item,
-            studentAnswer: cleanText,
+            studentAnswer: cleanChoice,
             isCorrect: autoCorrect,
             confidence: 'tinggi' as const,
-            aiNote: item.aiNote
-              ? `${item.aiNote} (Dikoreksi guru)`
-              : 'Dikoreksi manual oleh guru',
+            aiNote: 'Dikoreksi manual oleh guru',
             manuallyEdited: true,
           }
         : item
@@ -347,27 +342,29 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
 
                     <td className="py-3 px-4">
                       {isEditing ? (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={editingAnswerText}
-                            onChange={(e) => setEditingAnswerText(e.target.value)}
-                            className="w-36 min-h-[40px] px-2.5 rounded-lg border border-blue-500 text-sm font-semibold text-slate-900 focus:outline-none"
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            onClick={() => saveEditedAnswer(ans)}
-                            aria-label="Simpan jawaban siswa"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-blue-700 text-white hover:bg-blue-800 cursor-pointer"
-                          >
-                            <Check className="w-4 h-4" />
-                          </button>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {['A', 'B', 'C', 'D', 'E', '-'].map((opt) => {
+                            const active = ans.studentAnswer.toUpperCase() === opt;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => selectEditedPgAnswer(ans, opt)}
+                                className={`min-h-[38px] min-w-[38px] px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-blue-700 text-white border-blue-700'
+                                    : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
                           <button
                             type="button"
                             onClick={() => setEditingRowNumber(null)}
                             aria-label="Batal ubah"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -487,31 +484,38 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                 {isEditing ? (
-                  <div className="flex items-center gap-2 w-full">
-                    <input
-                      type="text"
-                      value={editingAnswerText}
-                      onChange={(e) => setEditingAnswerText(e.target.value)}
-                      placeholder="Jawaban siswa..."
-                      className="flex-1 min-h-[44px] px-3 rounded-xl border border-blue-600 text-sm font-semibold text-slate-900 focus:outline-none"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={() => saveEditedAnswer(ans)}
-                      aria-label="Simpan koreksi jawaban"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-blue-700 text-white"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingRowNumber(null)}
-                      aria-label="Batal"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-300 text-slate-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                  <div className="w-full space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-600">
+                        Pilih jawaban siswa yang benar:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRowNumber(null)}
+                        className="min-h-[36px] px-2 text-xs font-semibold text-slate-500"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {['A', 'B', 'C', 'D', 'E', '-'].map((opt) => {
+                        const active = ans.studentAnswer.toUpperCase() === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => selectEditedPgAnswer(ans, opt)}
+                            className={`min-h-[44px] rounded-xl text-sm font-bold border transition-colors ${
+                              active
+                                ? 'bg-blue-700 text-white border-blue-700'
+                                : 'bg-slate-100 text-slate-800 border-slate-200'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 ) : (
                   <>

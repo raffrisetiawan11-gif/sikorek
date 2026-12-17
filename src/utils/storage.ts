@@ -17,11 +17,11 @@ const DEFAULT_EXAMS: ExamPackage[] = [
       { number: 3, type: 'pg', correctAnswer: 'B', weight: 10 },
       { number: 4, type: 'pg', correctAnswer: 'D', weight: 10 },
       { number: 5, type: 'pg', correctAnswer: 'A', weight: 10 },
-      { number: 6, type: 'bs', correctAnswer: 'Benar', weight: 10 },
-      { number: 7, type: 'bs', correctAnswer: 'Salah', weight: 10 },
-      { number: 8, type: 'isian', correctAnswer: '24', weight: 10 },
-      { number: 9, type: 'isian', correctAnswer: '-15', weight: 10 },
-      { number: 10, type: 'isian', correctAnswer: '3/4', weight: 10 },
+      { number: 6, type: 'pg', correctAnswer: 'E', weight: 10 },
+      { number: 7, type: 'pg', correctAnswer: 'B', weight: 10 },
+      { number: 8, type: 'pg', correctAnswer: 'D', weight: 10 },
+      { number: 9, type: 'pg', correctAnswer: 'C', weight: 10 },
+      { number: 10, type: 'pg', correctAnswer: 'A', weight: 10 },
     ],
   },
   {
@@ -36,11 +36,40 @@ const DEFAULT_EXAMS: ExamPackage[] = [
       { number: 2, type: 'pg', correctAnswer: 'D', weight: 15 },
       { number: 3, type: 'pg', correctAnswer: 'A', weight: 15 },
       { number: 4, type: 'pg', correctAnswer: 'C', weight: 15 },
-      { number: 5, type: 'isian', correctAnswer: 'Newton', weight: 20 },
-      { number: 6, type: 'isian', correctAnswer: '20 m/s', weight: 20 },
+      { number: 5, type: 'pg', correctAnswer: 'E', weight: 20 },
+      { number: 6, type: 'pg', correctAnswer: 'B', weight: 20 },
     ],
   },
 ];
+
+const VALID_PG = new Set(['A', 'B', 'C', 'D', 'E']);
+
+function normalizeExamToPg(exam: ExamPackage): ExamPackage {
+  if (
+    exam.id === 'demo-mtk-7-uh1' &&
+    exam.updatedAt === '2026-03-01T08:00:00.000Z'
+  ) {
+    return DEFAULT_EXAMS[0];
+  }
+  if (
+    exam.id === 'demo-ipa-8-gaya' &&
+    exam.updatedAt === '2026-03-02T09:00:00.000Z'
+  ) {
+    return DEFAULT_EXAMS[1];
+  }
+  return {
+    ...exam,
+    questions: exam.questions.map((q, idx) => {
+      const upper = String(q.correctAnswer || '').trim().toUpperCase();
+      return {
+        ...q,
+        number: idx + 1,
+        type: 'pg',
+        correctAnswer: VALID_PG.has(upper) ? upper : 'A',
+      };
+    }),
+  };
+}
 
 export function loadExams(): ExamPackage[] {
   try {
@@ -50,7 +79,7 @@ export function loadExams(): ExamPackage[] {
       return DEFAULT_EXAMS;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_EXAMS;
+    return Array.isArray(parsed) ? parsed.map(normalizeExamToPg) : DEFAULT_EXAMS;
   } catch {
     return DEFAULT_EXAMS;
   }

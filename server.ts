@@ -156,39 +156,32 @@ async function startServer() {
       const ai = getGeminiClient();
 
       const keySummary = questions
-        .map((q) => {
-          const typeLabel =
-            q.type === 'pg'
-              ? 'Pilihan Ganda'
-              : q.type === 'bs'
-                ? 'Benar/Salah'
-                : 'Isian Singkat';
-          return `No. ${q.number} [${typeLabel}] -> Kunci: "${q.correctAnswer}"`;
-        })
+        .map((q) => `No. ${q.number} -> Kunci: ${String(q.correctAnswer).toUpperCase()}`)
         .join('\n');
 
-      const systemInstruction = `Anda adalah asisten koreksi ujian profesional untuk guru di Indonesia.
-Tugas Anda adalah membaca foto lembar jawaban siswa secara bebas (kertas tulis tangan, buku tulis, kertas ulangan bebas, maupun lembar soal yang disilang/dilingkari/dicentang — BUKAN LJK kaku).
+      const systemInstruction = `Anda adalah asisten koreksi ujian Pilihan Ganda (A, B, C, D, E) profesional untuk guru di Indonesia.
+Tugas Anda adalah membaca foto lembar jawaban Pilihan Ganda siswa secara bebas (kertas tulis tangan, buku tulis, kertas ulangan bebas, maupun lembar soal yang disilang/dilingkari/dicentang — BUKAN harus LJK kaku).
 
-Aturan pembacaan dan penilaian:
-1. Deteksi setiap nomor soal dari nomor 1 hingga ${questions.length} pada foto, terlepas dari tata letak baris atau kolom (bisa 1 kolom, 2 kolom, atau tersebar di kertas).
-2. Kenali semua bentuk penandaan jawaban siswa: huruf tulisan tangan (a/A, b/B, dst), tanda silang (X), lingkaran (O), centang (✓), garis bawah, atau tulisan jawaban singkat/angka.
-3. Untuk Pilihan Ganda: normalisasi jawaban siswa ke huruf kapital tunggal (A, B, C, D, atau E). Jika siswa memilih lebih dari satu tanpa coretan yang jelas, tulis keduanya (misal "A/B") dan beri isCorrect = false serta catatan di aiNote. Jika ada coretan lalu diganti jawaban lain, ambil jawaban final yang dimaksud siswa dan beri catatan di aiNote bahwa ada coretan.
-4. Untuk Benar/Salah: normalisasi ke "Benar" atau "Salah" (jika siswa menulis B/S atau T/F atau Benar/Salah atau ceklis/silang pada kolom Benar/Salah, interpretasikan dengan tepat).
-5. Untuk Isian Singkat: tulis jawaban siswa apa adanya. Set isCorrect = true jika maknanya/angkanya benar sesuai kunci (toleransi perbedaan huruf besar/kecil, spasi, atau penulisan satuan yang ekuivalen, misal "12 cm" vs "12" jika konteksnya angka, namun tetap beri catatan singkat jika ragu).
-6. Jika suatu nomor tidak ditemukan atau kosong di kertas, isi studentAnswer dengan "-" dan isCorrect = false, serta aiNote = "Tidak terjawab / tidak ditemukan di foto".
-7. Pastikan array answers berisi tepat ${questions.length} item, satu untuk setiap nomor soal dari 1 sampai ${questions.length}.
-8. Jika nama siswa atau NISN/Kelas terlihat di bagian atas/sudut kertas, ekstrak ke detectedStudentName dan detectedStudentId.
-9. Semua catatan (aiNote dan overallNotes) WAJIB menggunakan Bahasa Indonesia yang singkat, jelas, dan membantu guru.`;
+Aturan pembacaan dan penilaian Pilihan Ganda:
+1. Deteksi setiap nomor soal dari nomor 1 hingga ${questions.length} pada foto, terlepas dari tata letak baris atau kolom (bisa 1 kolom, 2 kolom, tabel, atau memanjang).
+2. Kenali semua bentuk penandaan jawaban Pilihan Ganda siswa: huruf tulisan tangan (a/A, b/B, c/C, d/D, e/E), tanda silang (X) pada opsi A-E, lingkaran (O), centang (✓), arsiran, atau garis bawah pada pilihan jawaban.
+3. Normalisasi jawaban siswa ke huruf kapital tunggal ("A", "B", "C", "D", atau "E").
+4. Jika siswa memberi coretan atau tip-ex pada satu huruf lalu menulis/memilih huruf lain sebagai perbaikan, ambil jawaban final yang dimaksud siswa dan beri catatan singkat di aiNote (misal: "Ada coretan pada B, diganti C").
+5. Jika siswa memilih lebih dari satu huruf tanpa coretan yang jelas, tulis keduanya (misal "A/B"), set isCorrect = false, dan tulis catatan di aiNote ("Pilihan ganda lebih dari satu").
+6. Bandingkan jawaban siswa dengan kunci jawaban secara tepat (A===A, dst).
+7. Jika suatu nomor tidak ditemukan atau kosong di kertas, isi studentAnswer dengan "-" dan isCorrect = false, serta aiNote = "Tidak terjawab / tidak ditemukan di foto".
+8. Pastikan array answers berisi tepat ${questions.length} item, satu untuk setiap nomor soal dari 1 sampai ${questions.length}.
+9. Jika nama siswa atau NISN/Kelas terlihat di bagian atas/sudut kertas, ekstrak ke detectedStudentName dan detectedStudentId.
+10. Semua catatan (aiNote dan overallNotes) WAJIB menggunakan Bahasa Indonesia yang singkat, jelas, dan membantu guru.`;
 
-      const promptText = `Judul Paket Ujian: ${examTitle || 'Ujian Sekolah'}
+      const promptText = `Judul Paket Ujian Pilihan Ganda: ${examTitle || 'Ujian Pilihan Ganda'}
 ${studentNameInput ? `Info Nama dari Guru: ${studentNameInput}` : 'Guru belum mengisi nama siswa, silakan baca nama dari foto jika tertulis.'}
 ${studentIdInput ? `Info NISN/Kelas dari Guru: ${studentIdInput}` : ''}
 
-Berikut adalah Kunci Jawaban Resmi (${questions.length} soal):
+Berikut adalah Kunci Jawaban Resmi Pilihan Ganda (${questions.length} soal):
 ${keySummary}
 
-Silakan baca lembar jawaban siswa pada foto terlampir, cocokkan tiap nomor dengan kunci jawaban di atas, dan kembalikan hasilnya dalam format JSON sesuai skema.`;
+Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan tiap nomor dengan kunci jawaban di atas, dan kembalikan hasilnya dalam format JSON sesuai skema.`;
 
       let lastError: unknown = null;
       let interactionResult: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;

@@ -297,10 +297,10 @@ export const ScanView: React.FC<ScanViewProps> = ({
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Pindai Lembar Jawaban
+          Pindai Lembar Pilihan Ganda
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Foto kertas jawaban bebas (tulisan tangan, silang, lingkar, atau centang) untuk dinilai otomatis.
+          Foto jawaban pilihan ganda (huruf A–E tulisan tangan, silang, lingkar, atau centang) untuk dinilai otomatis.
         </p>
       </div>
 
@@ -560,10 +560,10 @@ export const ScanView: React.FC<ScanViewProps> = ({
                   </div>
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-slate-900">
-                      Ambil Foto Lembar Jawaban
+                      Ambil Foto Lembar Jawaban PG
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
-                      Mendukung kertas tulis tangan bebas, huruf PG, silangan, lingkaran, centang, Benar/Salah, hingga isian singkat.
+                      Mendukung kertas tulis tangan bebas maupun lembar soal pilihan ganda (huruf A–E, silang, lingkaran, atau centang).
                     </p>
                   </div>
                 </div>

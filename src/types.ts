@@ -1,4 +1,4 @@
-export type QuestionType = 'pg' | 'bs' | 'isian';
+export type QuestionType = 'pg';
 export type WeightMode = 'auto' | 'custom';
 export type ConfidenceLevel = 'tinggi' | 'sedang' | 'rendah';
 

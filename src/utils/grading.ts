@@ -70,21 +70,10 @@ export function formatScore(score: number): string {
 export function checkAnswerLocally(
   studentAnswer: string,
   correctAnswer: string,
-  type: QuestionKey['type']
+  _type?: QuestionKey['type']
 ): boolean {
-  const s = studentAnswer.trim().toLowerCase();
-  const c = correctAnswer.trim().toLowerCase();
+  const s = studentAnswer.trim().toUpperCase();
+  const c = correctAnswer.trim().toUpperCase();
   if (!s || s === '-') return false;
-  if (type === 'pg') {
-    return s === c;
-  }
-  if (type === 'bs') {
-    const normalizeBs = (val: string) => {
-      if (val === 'b' || val === 'benar' || val === 't' || val === 'true') return 'benar';
-      if (val === 's' || val === 'salah' || val === 'f' || val === 'false') return 'salah';
-      return val;
-    };
-    return normalizeBs(s) === normalizeBs(c);
-  }
-  return s.replace(/\s+/g, ' ') === c.replace(/\s+/g, ' ');
+  return s === c;
 }

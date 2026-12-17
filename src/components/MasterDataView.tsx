@@ -10,7 +10,7 @@ import {
   Scale,
   ScanLine,
 } from 'lucide-react';
-import type { ExamPackage, QuestionKey, QuestionType, WeightMode } from '../types';
+import type { ExamPackage, QuestionKey, WeightMode } from '../types';
 import { getEffectiveWeight } from '../utils/grading';
 
 interface MasterDataViewProps {
@@ -105,13 +105,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     let nextQuestions: QuestionKey[];
 
     if (clamped > current.length) {
-      const lastType = current[current.length - 1]?.type || 'pg';
-      const defaultAns = lastType === 'pg' ? 'A' : lastType === 'bs' ? 'Benar' : '';
       const defaultWeight = current[current.length - 1]?.weight || 10;
       const added = Array.from({ length: clamped - current.length }, (_, idx) => ({
         number: current.length + idx + 1,
-        type: lastType,
-        correctAnswer: defaultAns,
+        type: 'pg' as const,
+        correctAnswer: 'A',
         weight: defaultWeight,
       }));
       nextQuestions = [...current, ...added];
@@ -128,44 +126,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     });
   };
 
-  const applyTypeToAll = (type: QuestionType) => {
-    if (!editingExam) return;
-    const nextQuestions = editingExam.questions.map((q) => {
-      if (q.type === type) return q;
-      const defaultAns =
-        type === 'pg'
-          ? PG_OPTIONS.includes(q.correctAnswer.toUpperCase())
-            ? q.correctAnswer.toUpperCase()
-            : 'A'
-          : type === 'bs'
-            ? q.correctAnswer === 'Salah'
-              ? 'Salah'
-              : 'Benar'
-            : q.correctAnswer;
-      return { ...q, type, correctAnswer: defaultAns };
-    });
-    setEditingExam({ ...editingExam, questions: nextQuestions });
-  };
-
   const updateQuestion = (index: number, patch: Partial<QuestionKey>) => {
     if (!editingExam) return;
     const next = [...editingExam.questions];
-    const current = next[index];
-    const updated = { ...current, ...patch };
-
-    if (patch.type && patch.type !== current.type) {
-      if (patch.type === 'pg') {
-        updated.correctAnswer = PG_OPTIONS.includes(current.correctAnswer.toUpperCase())
-          ? current.correctAnswer.toUpperCase()
-          : 'A';
-      } else if (patch.type === 'bs') {
-        updated.correctAnswer = current.correctAnswer === 'Salah' ? 'Salah' : 'Benar';
-      } else if (patch.type === 'isian' && PG_OPTIONS.includes(current.correctAnswer)) {
-        updated.correctAnswer = '';
-      }
-    }
-
-    next[index] = updated;
+    next[index] = { ...next[index], ...patch };
     setEditingExam({ ...editingExam, questions: next });
   };
 
@@ -236,7 +200,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
             Master Kunci Jawaban
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Kelola paket ujian, tipe soal, dan bobot nilai. Semua data tersimpan otomatis di perangkat Anda.
+            Kelola paket ujian pilihan ganda (A–E) dan bobot nilai. Semua data tersimpan otomatis di perangkat Anda.
           </p>
         </div>
         <button
@@ -544,42 +508,15 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   </div>
                 </div>
 
-                {/* Atur Tipe Semua Soal Cepat */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                  <span className="text-xs font-semibold text-slate-700">
-                    Ubah tipe semua soal sekaligus:
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => applyTypeToAll('pg')}
-                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                    >
-                      Semua Pilihan Ganda
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyTypeToAll('bs')}
-                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                    >
-                      Semua B/S
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyTypeToAll('isian')}
-                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                    >
-                      Semua Isian
-                    </button>
-                  </div>
-                </div>
-
-                {/* Daftar Kunci Jawaban Per Nomor */}
-                <div className="space-y-3">
+                {/* Daftar Kunci Jawaban Pilihan Ganda Per Nomor */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-slate-900">
-                      Kunci Jawaban per Nomor
+                      Kunci Jawaban Pilihan Ganda (A–E)
                     </h3>
+                    <span className="text-xs text-slate-500">
+                      Ketuk huruf kunci per nomor
+                    </span>
                   </div>
 
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
@@ -588,24 +525,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                         key={q.number}
                         className="p-3 sm:p-3.5 bg-white flex flex-col sm:flex-row sm:items-center gap-3"
                       >
-                        {/* Baris Atas Mobile: Nomor + Selector Tipe + Bobot */}
                         <div className="flex items-center justify-between sm:justify-start gap-3 shrink-0">
-                          <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-900 font-mono text-sm font-bold flex items-center justify-center tabular-nums shrink-0">
+                          <span className="w-9 h-9 rounded-lg bg-slate-100 text-slate-900 font-mono text-sm font-bold flex items-center justify-center tabular-nums shrink-0">
                             {q.number}
                           </span>
-
-                          <select
-                            value={q.type}
-                            onChange={(e) =>
-                              updateQuestion(idx, { type: e.target.value as QuestionType })
-                            }
-                            aria-label={`Tipe soal nomor ${q.number}`}
-                            className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          >
-                            <option value="pg">Pilihan Ganda</option>
-                            <option value="bs">Benar / Salah</option>
-                            <option value="isian">Isian Singkat</option>
-                          </select>
 
                           {editingExam.weightMode === 'custom' && (
                             <div className="flex items-center gap-1 sm:hidden">
@@ -627,66 +550,27 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                           )}
                         </div>
 
-                        {/* Input Jawaban Kunci */}
+                        {/* Pilihan Ganda A - E */}
                         <div className="flex-1 min-w-0">
-                          {q.type === 'pg' && (
-                            <div className="grid grid-cols-5 gap-1.5 max-w-xs">
-                              {PG_OPTIONS.map((opt) => {
-                                const selected = q.correctAnswer.toUpperCase() === opt;
-                                return (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => updateQuestion(idx, { correctAnswer: opt })}
-                                    className={`min-h-[44px] rounded-xl text-sm font-bold transition-colors cursor-pointer ${
-                                      selected
-                                        ? 'bg-blue-700 text-white'
-                                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {q.type === 'bs' && (
-                            <div className="grid grid-cols-2 gap-2 max-w-xs">
-                              {['Benar', 'Salah'].map((opt) => {
-                                const selected = q.correctAnswer === opt;
-                                return (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => updateQuestion(idx, { correctAnswer: opt })}
-                                    className={`min-h-[44px] px-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                                      selected
-                                        ? opt === 'Benar'
-                                          ? 'bg-emerald-700 text-white'
-                                          : 'bg-rose-700 text-white'
-                                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {q.type === 'isian' && (
-                            <input
-                              type="text"
-                              value={q.correctAnswer}
-                              onChange={(e) =>
-                                updateQuestion(idx, { correctAnswer: e.target.value })
-                              }
-                              placeholder="Tulis kunci jawaban singkat..."
-                              aria-label={`Kunci isian nomor ${q.number}`}
-                              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                            />
-                          )}
+                          <div className="grid grid-cols-5 gap-1.5 max-w-sm">
+                            {PG_OPTIONS.map((opt) => {
+                              const selected = q.correctAnswer.toUpperCase() === opt;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => updateQuestion(idx, { correctAnswer: opt })}
+                                  className={`min-h-[44px] rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-blue-700 text-white'
+                                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
 
                         {/* Bobot Desktop */}
@@ -786,7 +670,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 Pilih atau buat paket ujian
               </p>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Tambahkan kunci jawaban pilihan ganda, benar/salah, atau isian singkat untuk mulai menilai lembar jawaban siswa.
+                Tambahkan kunci jawaban pilihan ganda (A–E) untuk mulai menilai lembar jawaban siswa.
               </p>
             </div>
           )}
