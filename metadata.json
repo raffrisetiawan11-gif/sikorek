@@ -1,0 +1,6 @@
+{
+  "name": "ScanNilai AI",
+  "description": "Aplikasi pemindai dan penilai lembar jawaban siswa berbasis kamera HP dengan Gemini Vision untuk guru.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
