@@ -1,4 +1,5 @@
 export type QuestionType = 'pg';
+export type PgOptionCount = 3 | 4 | 5;
 export type WeightMode = 'auto' | 'custom';
 export type ConfidenceLevel = 'tinggi' | 'sedang' | 'rendah';
 
@@ -13,6 +14,7 @@ export interface ExamPackage {
   id: string;
   title: string;
   subject: string;
+  choiceCount?: PgOptionCount;
   weightMode: WeightMode;
   questions: QuestionKey[];
   createdAt: string;

@@ -1,4 +1,16 @@
-import type { ExamPackage, GradedAnswerItem, QuestionKey } from '../types';
+import type { ExamPackage, GradedAnswerItem, PgOptionCount, QuestionKey } from '../types';
+
+const ALL_PG_OPTIONS = ['A', 'B', 'C', 'D', 'E'];
+
+export function getPgOptions(choiceCount?: PgOptionCount | number): string[] {
+  const count = choiceCount === 3 || choiceCount === 4 || choiceCount === 5 ? choiceCount : 5;
+  return ALL_PG_OPTIONS.slice(0, count);
+}
+
+export function formatPgRangeLabel(choiceCount?: PgOptionCount | number): string {
+  const opts = getPgOptions(choiceCount);
+  return `A–${opts[opts.length - 1]}`;
+}
 
 export interface ScoreSummary {
   score: number;

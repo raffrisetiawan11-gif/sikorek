@@ -10,8 +10,8 @@ import {
   Scale,
   ScanLine,
 } from 'lucide-react';
-import type { ExamPackage, QuestionKey, WeightMode } from '../types';
-import { getEffectiveWeight } from '../utils/grading';
+import type { ExamPackage, PgOptionCount, QuestionKey, WeightMode } from '../types';
+import { formatPgRangeLabel, getEffectiveWeight, getPgOptions } from '../utils/grading';
 
 interface MasterDataViewProps {
   exams: ExamPackage[];
@@ -20,8 +20,6 @@ interface MasterDataViewProps {
   onDeleteExam: (examId: string) => void;
   onSelectForScan: (examId: string) => void;
 }
-
-const PG_OPTIONS = ['A', 'B', 'C', 'D', 'E'];
 
 function createDefaultQuestions(count: number): QuestionKey[] {
   return Array.from({ length: count }, (_, idx) => ({
@@ -70,6 +68,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
       id: `exam-${Date.now()}`,
       title: '',
       subject: '',
+      choiceCount: 4,
       weightMode: 'auto',
       questions: createDefaultQuestions(10),
       createdAt: now,
@@ -131,6 +130,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     const next = [...editingExam.questions];
     next[index] = { ...next[index], ...patch };
     setEditingExam({ ...editingExam, questions: next });
+  };
+
+  const updateChoiceCount = (nextCount: PgOptionCount) => {
+    if (!editingExam) return;
+    const allowed = getPgOptions(nextCount);
+    const maxOpt = allowed[allowed.length - 1];
+    const nextQuestions = editingExam.questions.map((q) => {
+      const upper = q.correctAnswer.toUpperCase();
+      return allowed.includes(upper) ? q : { ...q, correctAnswer: maxOpt };
+    });
+    setEditingExam({
+      ...editingExam,
+      choiceCount: nextCount,
+      questions: nextQuestions,
+    });
   };
 
   const handleSave = (e?: React.FormEvent) => {
@@ -274,6 +288,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-1 tabular-nums">
                           <span>{exam.questions.length} Soal</span>
                           <span aria-hidden="true">·</span>
+                          <span>Opsi {formatPgRangeLabel(exam.choiceCount)}</span>
+                          <span aria-hidden="true">·</span>
                           <span>
                             {exam.weightMode === 'auto' ? 'Bagi Rata (100)' : 'Bobot Custom'}
                           </span>
@@ -333,7 +349,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                       {editingExam.title || 'Paket Ujian Baru'}
                     </h2>
                     <p className="text-xs text-slate-500 tabular-nums">
-                      {editingExam.questions.length} Soal ·{' '}
+                      {editingExam.questions.length} Soal · Opsi{' '}
+                      {formatPgRangeLabel(editingExam.choiceCount)} ·{' '}
                       {editingExam.weightMode === 'auto'
                         ? 'Skala 100 Bagi Rata'
                         : `Total Bobot ${totalCustomWeight}`}
@@ -508,11 +525,41 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   </div>
                 </div>
 
+                {/* Pengaturan Jumlah Opsi Pilihan Ganda */}
+                <div className="pt-2 border-t border-slate-100">
+                  <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                    Rentang Opsi Pilihan Ganda
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl max-w-md">
+                    {([
+                      { count: 3 as PgOptionCount, label: 'A – C (3 Opsi)' },
+                      { count: 4 as PgOptionCount, label: 'A – D (4 Opsi)' },
+                      { count: 5 as PgOptionCount, label: 'A – E (5 Opsi)' },
+                    ]).map((opt) => {
+                      const active = (editingExam.choiceCount || 5) === opt.count;
+                      return (
+                        <button
+                          key={opt.count}
+                          type="button"
+                          onClick={() => updateChoiceCount(opt.count)}
+                          className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Daftar Kunci Jawaban Pilihan Ganda Per Nomor */}
                 <div className="space-y-3 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-slate-900">
-                      Kunci Jawaban Pilihan Ganda (A–E)
+                      Kunci Jawaban Pilihan Ganda ({formatPgRangeLabel(editingExam.choiceCount)})
                     </h3>
                     <span className="text-xs text-slate-500">
                       Ketuk huruf kunci per nomor
@@ -520,7 +567,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   </div>
 
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                    {editingExam.questions.map((q, idx) => (
+                    {editingExam.questions.map((q, idx) => {
+                      const activeOptions = getPgOptions(editingExam.choiceCount);
+                      const gridColsClass =
+                        activeOptions.length === 3
+                          ? 'grid-cols-3 max-w-[230px]'
+                          : activeOptions.length === 4
+                            ? 'grid-cols-4 max-w-[300px]'
+                            : 'grid-cols-5 max-w-sm';
+
+                      return (
                       <div
                         key={q.number}
                         className="p-3 sm:p-3.5 bg-white flex flex-col sm:flex-row sm:items-center gap-3"
@@ -550,10 +606,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                           )}
                         </div>
 
-                        {/* Pilihan Ganda A - E */}
+                        {/* Pilihan Ganda Dinamis A-C / A-D / A-E */}
                         <div className="flex-1 min-w-0">
-                          <div className="grid grid-cols-5 gap-1.5 max-w-sm">
-                            {PG_OPTIONS.map((opt) => {
+                          <div className={`grid gap-1.5 ${gridColsClass}`}>
+                            {activeOptions.map((opt) => {
                               const selected = q.correctAnswer.toUpperCase() === opt;
                               return (
                                 <button
@@ -593,7 +649,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                           </div>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 

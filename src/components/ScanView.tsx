@@ -11,8 +11,8 @@ import {
   SwitchCamera,
 } from 'lucide-react';
 import type { ApiGradeResponse, ExamPackage, GradedAnswerItem, ScanResult } from '../types';
-import { prepareImageForUpload, readFileAsDataUrl } from '../utils/image';
-import { calculateScoreSummary, getEffectiveWeight } from '../utils/grading';
+import { prepareImageFromFile, prepareImageFromVideo } from '../utils/image';
+import { calculateScoreSummary, formatPgRangeLabel, getEffectiveWeight } from '../utils/grading';
 
 interface ScanViewProps {
   exams: ExamPackage[];
@@ -114,26 +114,19 @@ export const ScanView: React.FC<ScanViewProps> = ({
     }
   };
 
-  const handleCaptureFromVideo = async () => {
+  const handleCaptureFromVideo = () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const rawDataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    stopCameraStream();
-    setCameraOpen(false);
-
     try {
-      const prepared = await prepareImageForUpload(rawDataUrl);
+      const prepared = prepareImageFromVideo(video);
+      stopCameraStream();
+      setCameraOpen(false);
       setCapturedImage(prepared);
       setGradeError('');
     } catch (err) {
+      stopCameraStream();
+      setCameraOpen(false);
       setGradeError(
         err instanceof Error ? err.message : 'Gagal memproses foto dari kamera.'
       );
@@ -151,8 +144,7 @@ export const ScanView: React.FC<ScanViewProps> = ({
     setGradeError('');
 
     try {
-      const rawDataUrl = await readFileAsDataUrl(file);
-      const prepared = await prepareImageForUpload(rawDataUrl);
+      const prepared = await prepareImageFromFile(file);
       setCapturedImage(prepared);
     } catch (err) {
       setGradeError(
@@ -180,6 +172,7 @@ export const ScanView: React.FC<ScanViewProps> = ({
           imageBase64: capturedImage.dataUrl,
           mimeType: capturedImage.mimeType,
           examTitle: activeExam.title,
+          choiceCount: activeExam.choiceCount || 5,
           questions: activeExam.questions,
           studentNameInput: studentNameInput.trim(),
           studentIdInput: studentIdInput.trim(),
@@ -342,6 +335,8 @@ export const ScanView: React.FC<ScanViewProps> = ({
               {activeExam && (
                 <p className="text-xs text-slate-500 mt-2 tabular-nums">
                   {activeExam.questions.length} Soal
+                  <span aria-hidden="true"> · </span>
+                  Opsi {formatPgRangeLabel(activeExam.choiceCount)}
                   <span aria-hidden="true"> · </span>
                   {activeExam.weightMode === 'auto'
                     ? 'Bagi Rata Skala 100'

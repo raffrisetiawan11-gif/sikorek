@@ -22,6 +22,7 @@ interface GradeRequestBody {
   imageBase64?: string;
   mimeType?: string;
   examTitle?: string;
+  choiceCount?: number;
   questions?: QuestionKeyPayload[];
   studentNameInput?: string;
   studentIdInput?: string;
@@ -42,6 +43,24 @@ interface AiGradeResponse {
   answers: AiGradedAnswer[];
 }
 
+interface CompactAiAnswer {
+  q: number;
+  a: string;
+  n?: string;
+}
+
+interface CompactAiResponse {
+  name?: string;
+  id?: string;
+  notes?: string;
+  answers: CompactAiAnswer[];
+}
+
+const MODEL_CANDIDATES: Array<{ model: string; thinkingLevel: 'minimal' }> = [
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' },
+  { model: 'gemini-helium', thinkingLevel: 'minimal' },
+];
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -57,62 +76,53 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-function buildGradingSchema() {
-  return {
-    type: 'object',
-    properties: {
-      detectedStudentName: {
-        type: 'string',
-        description:
-          'Nama siswa yang terbaca dari foto lembar jawaban (jika ada). Kosongkan string "" jika tidak tertulis atau tidak terbaca.',
-      },
-      detectedStudentId: {
-        type: 'string',
-        description:
-          'NISN, nomor absen, atau kelas siswa yang terbaca dari foto lembar jawaban (jika ada). Kosongkan string "" jika tidak ada.',
-      },
-      overallNotes: {
-        type: 'string',
-        description:
-          'Catatan singkat kondisi kertas jawaban secara keseluruhan dalam Bahasa Indonesia (misal: foto jelas, ada beberapa coretan, pencahayaan agak redup). Kosongkan jika normal.',
-      },
-      answers: {
-        type: 'array',
-        description: 'Daftar jawaban yang terdeteksi untuk setiap nomor soal sesuai kunci jawaban.',
-        items: {
-          type: 'object',
-          properties: {
-            questionNumber: {
-              type: 'integer',
-              description: 'Nomor urut soal.',
-            },
-            studentAnswer: {
-              type: 'string',
-              description:
-                'Jawaban siswa yang terbaca dari foto. Untuk Pilihan Ganda tulis hurufnya (misal A, B, C, D, E). Untuk Benar/Salah tulis "Benar" atau "Salah". Untuk Isian Singkat tulis teks/angka persis yang ditulis siswa. Tulis "-" jika tidak dijawab atau kosong.',
-            },
-            isCorrect: {
-              type: 'boolean',
-              description:
-                'True jika jawaban siswa cocok/benar sesuai kunci jawaban (untuk isian singkat pertimbangkan kesetaraan makna atau satuan yang wajar), false jika salah atau kosong.',
-            },
-            confidence: {
-              type: 'string',
-              enum: ['tinggi', 'sedang', 'rendah'],
-              description:
-                'Tingkat keyakinan pembacaan tulisan/tanda siswa: tinggi, sedang, atau rendah.',
-            },
-            aiNote: {
-              type: 'string',
-              description:
-                'Catatan khusus dalam Bahasa Indonesia jika tulisan tangan ragu-ragu, ada coretan/tip-ex, tanda silang/lingkaran ganda, atau jawaban tidak terbaca jelas. Kosongkan string "" jika terbaca jelas dan yakin.',
-            },
+function buildCompactOcrSchema(includeIdentity: boolean) {
+  const properties: Record<string, unknown> = {
+    answers: {
+      type: 'array',
+      description: 'Jawaban PG siswa per nomor soal.',
+      items: {
+        type: 'object',
+        properties: {
+          q: {
+            type: 'integer',
+            description: 'Nomor soal.',
           },
-          required: ['questionNumber', 'studentAnswer', 'isCorrect', 'confidence', 'aiNote'],
+          a: {
+            type: 'string',
+            description:
+              'Huruf pilihan siswa (A-E), "A/B" jika ganda tanpa coretan jelas, atau "-" jika kosong/tidak ada.',
+          },
+          n: {
+            type: 'string',
+            description:
+              'Isi singkat Bahasa Indonesia hanya jika ada coretan/tip-ex, tanda ganda, atau ragu-ragu. Kosongkan jika jelas.',
+          },
         },
+        required: ['q', 'a'],
       },
     },
-    required: ['detectedStudentName', 'detectedStudentId', 'overallNotes', 'answers'],
+    notes: {
+      type: 'string',
+      description: 'Catatan singkat kondisi foto hanya jika buram/miring/terpotong. Kosongkan jika jelas.',
+    },
+  };
+
+  if (includeIdentity) {
+    properties.name = {
+      type: 'string',
+      description: 'Nama siswa dari foto jika tertulis, kosongkan "" jika tidak ada.',
+    };
+    properties.id = {
+      type: 'string',
+      description: 'NISN/Kelas/No. Absen dari foto jika tertulis, kosongkan "" jika tidak ada.',
+    };
+  }
+
+  return {
+    type: 'object',
+    properties,
+    required: includeIdentity ? ['name', 'id', 'answers'] : ['answers'],
   };
 }
 
@@ -127,7 +137,7 @@ async function startServer() {
   app.post('/api/grade', async (req, res) => {
     try {
       const body = (req.body || {}) as GradeRequestBody;
-      const { imageBase64, mimeType, examTitle, questions, studentNameInput, studentIdInput } = body;
+      const { imageBase64, mimeType, examTitle, choiceCount, questions, studentNameInput, studentIdInput } = body;
 
       if (!imageBase64 || typeof imageBase64 !== 'string') {
         res.status(400).json({ error: 'Gambar lembar jawaban wajib disertakan.' });
@@ -155,41 +165,28 @@ async function startServer() {
 
       const ai = getGeminiClient();
 
-      const keySummary = questions
-        .map((q) => `No. ${q.number} -> Kunci: ${String(q.correctAnswer).toUpperCase()}`)
-        .join('\n');
+      const validChoiceCount = choiceCount === 3 || choiceCount === 4 || choiceCount === 5 ? choiceCount : 5;
+      const allowedLetters = ['A', 'B', 'C', 'D', 'E'].slice(0, validChoiceCount);
+      const allowedLabel = allowedLetters.join('/');
+      const totalQuestions = questions.length;
+      const needIdentity = !studentNameInput?.trim() || !studentIdInput?.trim();
 
-      const systemInstruction = `Anda adalah asisten koreksi ujian Pilihan Ganda (A, B, C, D, E) profesional untuk guru di Indonesia.
-Tugas Anda adalah membaca foto lembar jawaban Pilihan Ganda siswa secara bebas (kertas tulis tangan, buku tulis, kertas ulangan bebas, maupun lembar soal yang disilang/dilingkari/dicentang — BUKAN harus LJK kaku).
+      const systemInstruction = `Pembaca OCR lembar jawaban Pilihan Ganda (${allowedLabel}) Indonesia.
+Baca foto secara objektif (kertas tulis tangan bebas, buku tulis, atau lembar soal dengan silang X, lingkaran O, centang, arsiran, atau garis bawah).
+- Opsi sah: ${allowedLabel}.
+- Kembalikan tepat ${totalQuestions} item (nomor 1 sampai ${totalQuestions}) di array "answers".
+- "a": huruf kapital tunggal (${allowedLabel}). Jika memilih lebih dari satu tanpa coretan jelas tulis misal "A/B" dan isi "n":"Pilihan ganda". Jika ada coretan lalu diganti, ambil jawaban final dan isi "n" singkat. Jika kosong/tidak ada di foto, isi "a":"-".
+- Jangan isi "n" jika terbaca jelas.${needIdentity ? '\n- Ekstrak nama siswa ke "name" dan NISN/kelas/absen ke "id" bila tertulis di kertas.' : ''}`;
 
-Aturan pembacaan dan penilaian Pilihan Ganda:
-1. Deteksi setiap nomor soal dari nomor 1 hingga ${questions.length} pada foto, terlepas dari tata letak baris atau kolom (bisa 1 kolom, 2 kolom, tabel, atau memanjang).
-2. Kenali semua bentuk penandaan jawaban Pilihan Ganda siswa: huruf tulisan tangan (a/A, b/B, c/C, d/D, e/E), tanda silang (X) pada opsi A-E, lingkaran (O), centang (✓), arsiran, atau garis bawah pada pilihan jawaban.
-3. Normalisasi jawaban siswa ke huruf kapital tunggal ("A", "B", "C", "D", atau "E").
-4. Jika siswa memberi coretan atau tip-ex pada satu huruf lalu menulis/memilih huruf lain sebagai perbaikan, ambil jawaban final yang dimaksud siswa dan beri catatan singkat di aiNote (misal: "Ada coretan pada B, diganti C").
-5. Jika siswa memilih lebih dari satu huruf tanpa coretan yang jelas, tulis keduanya (misal "A/B"), set isCorrect = false, dan tulis catatan di aiNote ("Pilihan ganda lebih dari satu").
-6. Bandingkan jawaban siswa dengan kunci jawaban secara tepat (A===A, dst).
-7. Jika suatu nomor tidak ditemukan atau kosong di kertas, isi studentAnswer dengan "-" dan isCorrect = false, serta aiNote = "Tidak terjawab / tidak ditemukan di foto".
-8. Pastikan array answers berisi tepat ${questions.length} item, satu untuk setiap nomor soal dari 1 sampai ${questions.length}.
-9. Jika nama siswa atau NISN/Kelas terlihat di bagian atas/sudut kertas, ekstrak ke detectedStudentName dan detectedStudentId.
-10. Semua catatan (aiNote dan overallNotes) WAJIB menggunakan Bahasa Indonesia yang singkat, jelas, dan membantu guru.`;
-
-      const promptText = `Judul Paket Ujian Pilihan Ganda: ${examTitle || 'Ujian Pilihan Ganda'}
-${studentNameInput ? `Info Nama dari Guru: ${studentNameInput}` : 'Guru belum mengisi nama siswa, silakan baca nama dari foto jika tertulis.'}
-${studentIdInput ? `Info NISN/Kelas dari Guru: ${studentIdInput}` : ''}
-
-Berikut adalah Kunci Jawaban Resmi Pilihan Ganda (${questions.length} soal):
-${keySummary}
-
-Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan tiap nomor dengan kunci jawaban di atas, dan kembalikan hasilnya dalam format JSON sesuai skema.`;
+      const promptText = `Ekstrak jawaban Pilihan Ganda (${allowedLabel}) untuk nomor 1 sampai ${totalQuestions} dari foto berikut dalam format JSON ringkas.${examTitle ? ` Ujian: ${examTitle}.` : ''}`;
 
       let lastError: unknown = null;
       let interactionResult: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
 
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (const candidate of MODEL_CANDIDATES) {
         try {
           interactionResult = await ai.interactions.create({
-            model: 'gemini-4-hydrogen',
+            model: candidate.model,
             system_instruction: systemInstruction,
             input: [
               {
@@ -203,12 +200,12 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
               },
             ],
             generation_config: {
-              thinking_level: 'low',
+              thinking_level: candidate.thinkingLevel,
             },
             response_format: {
               type: 'text',
               mime_type: 'application/json',
-              schema: buildGradingSchema(),
+              schema: buildCompactOcrSchema(needIdentity),
             },
             store: false,
           });
@@ -219,12 +216,11 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
             typeof err === 'object' && err !== null && 'status' in err
               ? Number((err as { status?: number }).status)
               : 500;
-          if (errStatus >= 400 && errStatus < 500 && errStatus !== 429) {
+          // Lanjut ke model cadangan saat kena rate limit (429), model tidak ada (404), atau gangguan server (5xx)
+          if (errStatus >= 400 && errStatus < 500 && errStatus !== 429 && errStatus !== 404) {
             throw err;
           }
-          if (attempt === 0) {
-            await new Promise((resolve) => setTimeout(resolve, 900));
-          }
+          console.warn(`Fallback from ${candidate.model} (status ${errStatus})`);
         }
       }
 
@@ -240,9 +236,9 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
         return;
       }
 
-      let parsed: AiGradeResponse;
+      let parsed: CompactAiResponse;
       try {
-        parsed = JSON.parse(rawText) as AiGradeResponse;
+        parsed = JSON.parse(rawText) as CompactAiResponse;
       } catch {
         res.status(502).json({
           error: 'Format respons AI tidak valid. Silakan pindai ulang lembar jawaban.',
@@ -250,17 +246,21 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
         return;
       }
 
-      const answerMap = new Map<number, AiGradedAnswer>();
+      const answerMap = new Map<number, CompactAiAnswer>();
       if (Array.isArray(parsed.answers)) {
         for (const ans of parsed.answers) {
-          if (typeof ans.questionNumber === 'number') {
-            answerMap.set(ans.questionNumber, ans);
+          const qNum = Number(ans.q);
+          if (Number.isInteger(qNum) && qNum > 0) {
+            answerMap.set(qNum, ans);
           }
         }
       }
 
+      // Penilaian dilakukan deterministik di server (0ms & akurat 100%)
       const normalizedAnswers: AiGradedAnswer[] = questions.map((q) => {
         const found = answerMap.get(q.number);
+        const key = String(q.correctAnswer || '').trim().toUpperCase();
+
         if (!found) {
           return {
             questionNumber: q.number,
@@ -270,24 +270,29 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
             aiNote: 'Nomor tidak terdeteksi di foto',
           };
         }
+
+        const studentAnswer = String(found.a ?? '-').trim().toUpperCase() || '-';
+        const note = String(found.n ?? '').trim();
+        const isBlank = studentAnswer === '-';
+        const isMultiple = studentAnswer.includes('/');
+        const isCorrect = !isBlank && !isMultiple && studentAnswer === key;
+
+        const confidence: 'tinggi' | 'sedang' | 'rendah' =
+          isBlank || isMultiple ? 'rendah' : note ? 'sedang' : 'tinggi';
+
         return {
           questionNumber: q.number,
-          studentAnswer: String(found.studentAnswer ?? '-').trim() || '-',
-          isCorrect: Boolean(found.isCorrect),
-          confidence:
-            found.confidence === 'tinggi' ||
-            found.confidence === 'sedang' ||
-            found.confidence === 'rendah'
-              ? found.confidence
-              : 'sedang',
-          aiNote: String(found.aiNote ?? '').trim(),
+          studentAnswer,
+          isCorrect,
+          confidence,
+          aiNote: isBlank && !note ? 'Tidak terjawab / tidak ditemukan di foto' : note,
         };
       });
 
       res.json({
-        detectedStudentName: String(parsed.detectedStudentName ?? '').trim(),
-        detectedStudentId: String(parsed.detectedStudentId ?? '').trim(),
-        overallNotes: String(parsed.overallNotes ?? '').trim(),
+        detectedStudentName: needIdentity ? String(parsed.name ?? '').trim() : '',
+        detectedStudentId: needIdentity ? String(parsed.id ?? '').trim() : '',
+        overallNotes: String(parsed.notes ?? '').trim(),
         answers: normalizedAnswers,
       });
     } catch (error) {
@@ -310,9 +315,10 @@ Silakan baca lembar jawaban Pilihan Ganda siswa pada foto terlampir, cocokkan ti
         });
         return;
       }
-      if (status === 429 || message.includes('RESOURCE_EXHAUSTED')) {
+      if (status === 429 || message.includes('RESOURCE_EXHAUSTED') || message.includes('too_many_requests')) {
         res.status(429).json({
-          error: 'Batas kuota pemindaian sementara tercapai. Tunggu beberapa saat lalu coba lagi.',
+          error:
+            'Batas kuota harian API Gemini sedang penuh (Free Tier). Coba lagi beberapa saat lagi atau tingkatkan kuota API Key Anda di Settings > Secrets.',
         });
         return;
       }

@@ -103,9 +103,9 @@ export default function App() {
     : undefined;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col print:bg-white print:min-h-0">
       {/* Header Top Bar (Clean 3-Zone Contract on Desktop, Compact Static Bar on Mobile) */}
-      <header className="bg-white border-b border-slate-200 md:sticky md:top-0 md:z-30">
+      <header className="bg-white border-b border-slate-200 md:sticky md:top-0 md:z-30 print:hidden">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-8">
           <a
             href="#scan"
@@ -173,7 +173,7 @@ export default function App() {
       </header>
 
       {/* Konten Utama */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 pb-24 md:pb-12">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 pb-24 md:pb-12 print:max-w-none print:p-0">
         {storageWarning && (
           <div
             role="alert"
@@ -233,7 +233,7 @@ export default function App() {
       {/* Bottom Tab Bar Mobile (Thumb Zone Ergonomis Satu Tangan) */}
       <nav
         aria-label="Navigasi seluler"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe print:hidden"
       >
         <div className="grid grid-cols-3 h-16 items-center">
           <button

@@ -15,6 +15,7 @@ import {
   calculateScoreSummary,
   checkAnswerLocally,
   formatScore,
+  getPgOptions,
 } from '../utils/grading';
 import { exportResultsToCsv } from '../utils/csvExport';
 
@@ -43,6 +44,7 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
   const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   const weightMode = examPackage?.weightMode || 'custom';
+  const editableChoices = [...getPgOptions(examPackage?.choiceCount), '-'];
 
   const commitAnswersUpdate = (nextAnswers: GradedAnswerItem[]) => {
     const summary = calculateScoreSummary(nextAnswers, weightMode);
@@ -343,7 +345,7 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
                     <td className="py-3 px-4">
                       {isEditing ? (
                         <div className="flex flex-wrap items-center gap-1">
-                          {['A', 'B', 'C', 'D', 'E', '-'].map((opt) => {
+                          {editableChoices.map((opt) => {
                             const active = ans.studentAnswer.toUpperCase() === opt;
                             return (
                               <button
@@ -497,15 +499,15 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
                         Batal
                       </button>
                     </div>
-                    <div className="grid grid-cols-6 gap-1.5">
-                      {['A', 'B', 'C', 'D', 'E', '-'].map((opt) => {
+                    <div className="flex flex-wrap gap-1.5">
+                      {editableChoices.map((opt) => {
                         const active = ans.studentAnswer.toUpperCase() === opt;
                         return (
                           <button
                             key={opt}
                             type="button"
                             onClick={() => selectEditedPgAnswer(ans, opt)}
-                            className={`min-h-[44px] rounded-xl text-sm font-bold border transition-colors ${
+                            className={`flex-1 min-w-[44px] min-h-[44px] rounded-xl text-sm font-bold border transition-colors ${
                               active
                                 ? 'bg-blue-700 text-white border-blue-700'
                                 : 'bg-slate-100 text-slate-800 border-slate-200'

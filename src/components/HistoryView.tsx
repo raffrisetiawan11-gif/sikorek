@@ -6,10 +6,12 @@ import {
   ChevronRight,
   ClipboardList,
   ScanLine,
+  Printer,
 } from 'lucide-react';
 import type { ExamPackage, ScanResult } from '../types';
 import { formatScore } from '../utils/grading';
 import { exportResultsToCsv } from '../utils/csvExport';
+import { PrintPreviewModal } from './PrintPreviewModal';
 
 interface HistoryViewProps {
   history: ScanResult[];
@@ -29,6 +31,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [selectedExamFilter, setSelectedExamFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showPrintPreview, setShowPrintPreview] = useState<boolean>(false);
 
   const examTitleOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -72,8 +75,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     };
   }, [filteredHistory]);
 
+  const selectedExamTitleLabel =
+    selectedExamFilter === 'all'
+      ? 'Semua Paket Ujian'
+      : examTitleOptions.find((e) => e.id === selectedExamFilter)?.title || 'Paket Ujian';
+
   return (
-    <div className="space-y-6">
+    <>
+    <div className={`space-y-6 ${showPrintPreview ? 'print:hidden' : ''}`}>
       {/* Header & Tombol Export */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -85,15 +94,27 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => exportResultsToCsv(filteredHistory, 'Rekap_Nilai_ScanNilai')}
-          disabled={filteredHistory.length === 0}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          Export ke CSV / Excel
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowPrintPreview(true)}
+            disabled={filteredHistory.length === 0}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            Pratinjau & Cetak PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={() => exportResultsToCsv(filteredHistory, 'Rekap_Nilai_ScanNilai')}
+            disabled={filteredHistory.length === 0}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Ringkasan Statistik Ringkas (Angka Tabular) */}
@@ -267,5 +288,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       )}
     </div>
+
+    {showPrintPreview && (
+      <PrintPreviewModal
+        results={filteredHistory}
+        examTitleLabel={selectedExamTitleLabel}
+        onClose={() => setShowPrintPreview(false)}
+      />
+    )}
+    </>
   );
 };

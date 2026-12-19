@@ -8,6 +8,7 @@ const DEFAULT_EXAMS: ExamPackage[] = [
     id: 'demo-mtk-7-uh1',
     title: 'Matematika Kelas 7 - UH 1',
     subject: 'Bilangan Bulat & Pecahan',
+    choiceCount: 4,
     weightMode: 'auto',
     createdAt: '2026-03-01T08:00:00.000Z',
     updatedAt: '2026-03-01T08:00:00.000Z',
@@ -17,7 +18,7 @@ const DEFAULT_EXAMS: ExamPackage[] = [
       { number: 3, type: 'pg', correctAnswer: 'B', weight: 10 },
       { number: 4, type: 'pg', correctAnswer: 'D', weight: 10 },
       { number: 5, type: 'pg', correctAnswer: 'A', weight: 10 },
-      { number: 6, type: 'pg', correctAnswer: 'E', weight: 10 },
+      { number: 6, type: 'pg', correctAnswer: 'D', weight: 10 },
       { number: 7, type: 'pg', correctAnswer: 'B', weight: 10 },
       { number: 8, type: 'pg', correctAnswer: 'D', weight: 10 },
       { number: 9, type: 'pg', correctAnswer: 'C', weight: 10 },
@@ -28,6 +29,7 @@ const DEFAULT_EXAMS: ExamPackage[] = [
     id: 'demo-ipa-8-gaya',
     title: 'IPA Kelas 8 - Bab Gaya & Gerak',
     subject: 'Ilmu Pengetahuan Alam',
+    choiceCount: 5,
     weightMode: 'custom',
     createdAt: '2026-03-02T09:00:00.000Z',
     updatedAt: '2026-03-02T09:00:00.000Z',
@@ -42,7 +44,7 @@ const DEFAULT_EXAMS: ExamPackage[] = [
   },
 ];
 
-const VALID_PG = new Set(['A', 'B', 'C', 'D', 'E']);
+const ALL_PG = ['A', 'B', 'C', 'D', 'E'];
 
 function normalizeExamToPg(exam: ExamPackage): ExamPackage {
   if (
@@ -57,15 +59,22 @@ function normalizeExamToPg(exam: ExamPackage): ExamPackage {
   ) {
     return DEFAULT_EXAMS[1];
   }
+  const choiceCount =
+    exam.choiceCount === 3 || exam.choiceCount === 4 || exam.choiceCount === 5
+      ? exam.choiceCount
+      : 5;
+  const allowed = ALL_PG.slice(0, choiceCount);
+
   return {
     ...exam,
+    choiceCount,
     questions: exam.questions.map((q, idx) => {
       const upper = String(q.correctAnswer || '').trim().toUpperCase();
       return {
         ...q,
         number: idx + 1,
         type: 'pg',
-        correctAnswer: VALID_PG.has(upper) ? upper : 'A',
+        correctAnswer: allowed.includes(upper) ? upper : 'A',
       };
     }),
   };
